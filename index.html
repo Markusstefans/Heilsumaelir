@@ -1,0 +1,1413 @@
+<!DOCTYPE html>
+<html lang="is" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HeilsuMælir</title>
+<link rel="manifest" href="manifest.json">
+
+    <!-- PWA / Farsíma meta-tög -->
+    <meta name="theme-color" content="#0f766e">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js fyrir gagnvirk gröf -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Inter leturgerð -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Fela skrunstiku á láréttum flipum */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Mýkri snerting á Android */
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            padding-bottom: 5.5rem;
+        }
+        /* Mýkur inngangur á flipum */
+        .tab-view {
+            animation: fadeIn 0.22s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Fjarlægja örvar úr talnareitum */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+        /* Tryggja að SVG tákn inni í hnöppum trufli ekki smelli */
+        button svg, button i {
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 min-h-screen">
+
+    <!-- ================= EFSTA STIKA (APP BAR) ================= -->
+    <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200/70 dark:border-slate-800/70 px-4 py-3">
+        <div class="max-w-lg mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-teal-500 to-cyan-700 flex items-center justify-center text-white shadow-sm">
+                    <i data-lucide="activity" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-extrabold tracking-tight leading-none text-slate-900 dark:text-white">HeilsuMælir</h1>
+                    <p id="headerSubtitle" class="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">Yfirlit og staða</p>
+                </div>
+            </div>
+            <button id="themeToggleBtn" type="button" aria-label="Skipta um útlit" class="p-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
+                <i data-lucide="moon" class="w-5 h-5 dark:hidden"></i>
+                <i data-lucide="sun" class="w-5 h-5 hidden dark:block"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- ================= AÐALEFNI ================= -->
+    <main class="max-w-lg mx-auto px-4 pt-4 pb-6">
+
+        <!-- 1. YFIRLIT (DASHBOARD) -->
+        <section id="view-dashboard" class="tab-view space-y-4">
+            <!-- Markmiðs- og spákort -->
+            <div class="rounded-3xl bg-gradient-to-br from-teal-700 via-teal-800 to-slate-900 text-white p-5 shadow-lg shadow-teal-900/20 relative overflow-hidden">
+                <div class="absolute -right-8 -top-8 w-36 h-36 rounded-full bg-white/10 blur-2xl pointer-events-none"></div>
+
+                <div class="flex items-start justify-between relative z-10">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-teal-100 text-xs font-semibold backdrop-blur-sm">
+                            <i data-lucide="target" class="w-3.5 h-3.5"></i> Markmiðsþyngd: <span id="dashTargetWeight">78.0</span> kg
+                        </span>
+                        <div class="mt-3 flex items-baseline gap-2">
+                            <span id="dashCurrentWeight" class="text-4xl font-extrabold tracking-tight">--</span>
+                            <span class="text-lg font-semibold text-teal-200">kg</span>
+                        </div>
+                        <p id="dashWeightDelta" class="text-xs text-teal-100/90 mt-1 font-medium">Engar mælingar skráðar</p>
+                    </div>
+                    <div class="text-right bg-white/10 backdrop-blur-md rounded-2xl p-3 border border-white/10">
+                        <p class="text-[10px] uppercase tracking-wider text-teal-200 font-bold">Eftir að ná</p>
+                        <p id="dashRemainingKg" class="text-xl font-extrabold mt-0.5">-- kg</p>
+                    </div>
+                </div>
+
+                <!-- Framvinduslá -->
+                <div class="mt-5 relative z-10">
+                    <div class="flex justify-between text-xs font-medium text-teal-100 mb-1.5">
+                        <span id="dashStartLabel">Upphaf: --</span>
+                        <span id="dashProgressPct">0%</span>
+                    </div>
+                    <div class="w-full h-3 bg-black/25 rounded-full overflow-hidden p-0.5">
+                        <div id="dashProgressBar" class="h-full bg-gradient-to-r from-emerald-300 to-teal-200 rounded-full transition-all duration-700" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Spá um dagsetningu -->
+                <div class="mt-4 pt-4 border-t border-white/15 flex items-center gap-3 relative z-10">
+                    <div class="w-10 h-10 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
+                        <i data-lucide="calendar-clock" class="w-5 h-5 text-emerald-200"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-[11px] font-semibold uppercase tracking-wide text-teal-200">Áætlað að markmiði náð</p>
+                        <p id="dashEtaDate" class="text-sm font-bold text-white truncate">Reikna út...</p>
+                        <p id="dashEtaSub" class="text-[11px] text-teal-100/80 truncate"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Nýjustu gildi -->
+            <div>
+                <div class="flex items-center justify-between mb-2.5 px-1">
+                    <h2 class="text-sm font-bold text-slate-700 dark:text-slate-200">Nýjustu gildi</h2>
+                    <span id="dashLastDate" class="text-xs font-medium text-slate-500 dark:text-slate-400">--</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <!-- Blóðþrýstingur -->
+                    <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Blóðþrýstingur</span>
+                            <div class="w-7 h-7 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                                <i data-lucide="heart-pulse" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div class="flex items-baseline gap-1">
+                            <span id="dashBP" class="text-xl font-extrabold text-slate-900 dark:text-white">--/--</span>
+                            <span class="text-[10px] font-semibold text-slate-400">mmHg</span>
+                        </div>
+                        <p id="dashBPStatus" class="text-[11px] font-medium mt-1 text-slate-500">--</p>
+                    </div>
+
+                    <!-- Hvíldarpúls -->
+                    <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Hvíldarpúls</span>
+                            <div class="w-7 h-7 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                                <i data-lucide="activity" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div class="flex items-baseline gap-1">
+                            <span id="dashHR" class="text-xl font-extrabold text-slate-900 dark:text-white">--</span>
+                            <span class="text-[10px] font-semibold text-slate-400">slög/mín</span>
+                        </div>
+                        <p id="dashHRStatus" class="text-[11px] font-medium mt-1 text-slate-500">--</p>
+                    </div>
+
+                    <!-- BMI -->
+                    <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">BMI stuðull</span>
+                            <div class="w-7 h-7 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                                <i data-lucide="ruler" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div class="flex items-baseline gap-1">
+                            <span id="dashBMI" class="text-xl font-extrabold text-slate-900 dark:text-white">--</span>
+                        </div>
+                        <p id="dashBMIStatus" class="text-[11px] font-medium mt-1 text-slate-500">--</p>
+                    </div>
+
+                    <!-- Líkamsfita -->
+                    <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Líkamsfita</span>
+                            <div class="w-7 h-7 rounded-xl bg-orange-50 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400 flex items-center justify-center">
+                                <i data-lucide="flame" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div class="flex items-baseline gap-1">
+                            <span id="dashFat" class="text-xl font-extrabold text-slate-900 dark:text-white">--</span>
+                            <span class="text-[10px] font-semibold text-slate-400">%</span>
+                        </div>
+                        <p id="dashFatDelta" class="text-[11px] font-medium mt-1 text-slate-500">--</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Líkamsamsetning -->
+            <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-800 shadow-sm">
+                <h3 class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">Líkamsamsetning</h3>
+                <div class="grid grid-cols-3 gap-2 text-center divide-x divide-slate-100 dark:divide-slate-800">
+                    <div>
+                        <div class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 mb-1.5">
+                            <i data-lucide="dumbbell" class="w-4 h-4"></i>
+                        </div>
+                        <p id="dashMuscle" class="text-base font-extrabold text-slate-900 dark:text-white">--</p>
+                        <p class="text-[10px] font-semibold text-slate-400">Vöðvar (kg)</p>
+                    </div>
+                    <div>
+                        <div class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 mb-1.5">
+                            <i data-lucide="droplets" class="w-4 h-4"></i>
+                        </div>
+                        <p id="dashWater" class="text-base font-extrabold text-slate-900 dark:text-white">--</p>
+                        <p class="text-[10px] font-semibold text-slate-400">Vatn (%)</p>
+                    </div>
+                    <div>
+                        <div class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 mb-1.5">
+                            <i data-lucide="bone" class="w-4 h-4"></i>
+                        </div>
+                        <p id="dashBone" class="text-base font-extrabold text-slate-900 dark:text-white">--</p>
+                        <p class="text-[10px] font-semibold text-slate-400">Bein (kg)</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Flýtitakki í nýja skráningu -->
+            <button type="button" onclick="switchTab('log')" class="w-full py-3.5 px-5 rounded-2xl bg-teal-600 hover:bg-teal-700 active:scale-[0.98] text-white font-bold shadow-md shadow-teal-600/20 flex items-center justify-center gap-2 transition-all">
+                <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                Skrá nýja mælingu
+            </button>
+
+            <!-- Flýtitakkar fyrir viku- og mánaðarsamantekt -->
+            <div class="grid grid-cols-2 gap-3 pt-1">
+                <button type="button" onclick="openSummaryModal('weekly')" class="py-3 px-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-teal-300 dark:hover:border-teal-700 text-slate-700 dark:text-slate-200 text-xs font-bold shadow-sm flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]">
+                    <i data-lucide="calendar-days" class="w-4 h-4 text-teal-600 dark:text-teal-400"></i>
+                    Vikusamantekt
+                </button>
+                <button type="button" onclick="openSummaryModal('monthly')" class="py-3 px-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 text-slate-700 dark:text-slate-200 text-xs font-bold shadow-sm flex items-center justify-center gap-1.5 transition-all active:scale-[0.98]">
+                    <i data-lucide="sparkles" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+                    Mánaðarsamantekt
+                </button>
+            </div>
+        </section>
+
+        <!-- 2. SKRÁNING (LOG) -->
+        <section id="view-log" class="tab-view hidden space-y-4">
+            <form id="measurementForm" class="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-200/70 dark:border-slate-800 shadow-sm space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                    <h2 class="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                        <i data-lucide="clipboard-plus" class="w-5 h-5 text-teal-600"></i> Ný mæling
+                    </h2>
+                    <span class="text-[11px] font-semibold text-slate-400">BMI reiknast sjálfkrafa</span>
+                </div>
+
+                <div>
+                    <label for="inputDate" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">Dagsetning</label>
+                    <input type="date" id="inputDate" required class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="inputWeight" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">Þyngd (kg) *</label>
+                        <input type="number" step="0.1" id="inputWeight" placeholder="82.4" required class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    </div>
+                    <div>
+                        <label for="inputHeight" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">Hæð (cm)</label>
+                        <input type="number" step="1" id="inputHeight" placeholder="180" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="inputBMI" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">BMI stuðull (sjálfvirkur útreikningur)</label>
+                    <input type="number" step="0.1" id="inputBMI" placeholder="Reiknast..." class="w-full px-4 py-3 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/60 text-indigo-700 dark:text-indigo-300 font-extrabold focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+
+                <!-- Hjarta og blóðþrýstingur -->
+                <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-rose-500 mb-2.5 flex items-center gap-1.5">
+                        <i data-lucide="heart-pulse" class="w-3.5 h-3.5"></i> Hjarta og blóðþrýstingur
+                    </p>
+                    <div class="grid grid-cols-3 gap-2.5">
+                        <div>
+                            <label for="inputSys" class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">Efri (Sys)</label>
+                            <input type="number" id="inputSys" placeholder="120" class="w-full px-3 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold text-sm focus:outline-none focus:ring-2 focus:ring-rose-500">
+                        </div>
+                        <div>
+                            <label for="inputDia" class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">Neðri (Dia)</label>
+                            <input type="number" id="inputDia" placeholder="80" class="w-full px-3 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold text-sm focus:outline-none focus:ring-2 focus:ring-rose-500">
+                        </div>
+                        <div>
+                            <label for="inputHR" class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">Púls (bpm)</label>
+                            <input type="number" id="inputHR" placeholder="62" class="w-full px-3 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Líkamsamsetning -->
+                <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-teal-600 dark:text-teal-400 mb-2.5 flex items-center gap-1.5">
+                        <i data-lucide="scale" class="w-3.5 h-3.5"></i> Líkamsamsetning (af vigt)
+                    </p>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="inputFat" class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">Fita (%)</label>
+                            <input type="number" step="0.1" id="inputFat" placeholder="20.5" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                        </div>
+                        <div>
+                            <label for="inputMuscle" class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">Vöðvamassi (kg)</label>
+                            <input type="number" step="0.1" id="inputMuscle" placeholder="63.0" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                        </div>
+                        <div>
+                            <label for="inputWater" class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">Vatnsmagn (%)</label>
+                            <input type="number" step="0.1" id="inputWater" placeholder="57.2" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                        </div>
+                        <div>
+                            <label for="inputBone" class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">Beinmassi (kg)</label>
+                            <input type="number" step="0.1" id="inputBone" placeholder="3.4" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full py-3.5 px-5 rounded-2xl bg-teal-600 hover:bg-teal-700 active:scale-[0.98] text-white font-bold shadow-md shadow-teal-600/20 flex items-center justify-center gap-2 transition-all">
+                    <i data-lucide="save" class="w-5 h-5"></i>
+                    Vista mælingu
+                </button>
+            </form>
+        </section>
+
+        <!-- 3. GRÖF (CHARTS) -->
+        <section id="view-charts" class="tab-view hidden space-y-4">
+            <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                <button type="button" data-chart="weight" class="chart-tab-btn shrink-0 px-4 py-2 rounded-2xl text-xs font-bold bg-teal-600 text-white shadow-sm transition-colors">
+                    Þyngd &amp; Markmið
+                </button>
+                <button type="button" data-chart="composition" class="chart-tab-btn shrink-0 px-4 py-2 rounded-2xl text-xs font-bold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 transition-colors">
+                    Líkamsamsetning
+                </button>
+                <button type="button" data-chart="heart" class="chart-tab-btn shrink-0 px-4 py-2 rounded-2xl text-xs font-bold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 transition-colors">
+                    Hjarta &amp; Æðar
+                </button>
+                <button type="button" data-chart="bmi" class="chart-tab-btn shrink-0 px-4 py-2 rounded-2xl text-xs font-bold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 transition-colors">
+                    BMI
+                </button>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-800 shadow-sm">
+                <div class="mb-3">
+                    <h2 id="chartTitle" class="text-base font-extrabold text-slate-900 dark:text-white">Þyngdarþróun og markmið</h2>
+                    <p id="chartDesc" class="text-xs text-slate-500 dark:text-slate-400">Raunþyngd, trendlína og markmiðsþyngd</p>
+                </div>
+                <div class="relative w-full h-72">
+                    <canvas id="mainChart"></canvas>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-800 shadow-sm">
+                <h3 class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2.5">Samantekt tímabils</h3>
+                <div id="chartStatsContent" class="grid grid-cols-3 gap-2 text-center"></div>
+            </div>
+        </section>
+
+        <!-- 4. SAGA & STILLINGAR (HISTORY & SETTINGS) -->
+        <section id="view-history" class="tab-view hidden space-y-4">
+            <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-200/70 dark:border-slate-800 shadow-sm">
+                <h2 class="text-base font-extrabold text-slate-900 dark:text-white mb-3 flex items-center gap-2">
+                    <i data-lucide="settings" class="w-4 h-4 text-teal-600"></i> Markmið og stillingar
+                </h2>
+                <div class="grid grid-cols-2 gap-3 mb-3">
+                    <div>
+                        <label for="settingTargetWeight" class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">Markmiðsþyngd (kg)</label>
+                        <input type="number" step="0.1" id="settingTargetWeight" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    </div>
+                    <div>
+                        <label for="settingHeight" class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">Hæð (cm)</label>
+                        <input type="number" step="1" id="settingHeight" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-bold focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    </div>
+                </div>
+                <button type="button" id="saveSettingsBtn" class="w-full py-2.5 rounded-2xl bg-slate-900 dark:bg-teal-600 text-white text-sm font-bold hover:opacity-90 transition-opacity">
+                    Vista stillingar
+                </button>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-200/70 dark:border-slate-800 shadow-sm space-y-2.5">
+                <h2 class="text-sm font-extrabold text-slate-900 dark:text-white mb-2 flex items-center gap-2">
+                    <i data-lucide="database" class="w-4 h-4 text-teal-600"></i> Afritun og gögn
+                </h2>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button type="button" id="exportJsonBtn" class="py-2.5 px-3 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-slate-200 dark:hover:bg-slate-700">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i> Flytja út JSON
+                    </button>
+                    <button type="button" id="exportCsvBtn" class="py-2.5 px-3 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-slate-200 dark:hover:bg-slate-700">
+                        <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i> Flytja út CSV
+                    </button>
+                </div>
+                <label class="w-full py-2.5 px-3 rounded-2xl bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border border-teal-200/60 dark:border-teal-800/60 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer hover:bg-teal-100 dark:hover:bg-teal-900/50">
+                    <i data-lucide="upload" class="w-3.5 h-3.5"></i> Sækja inn afrit (JSON)
+                    <input type="file" id="importJsonInput" accept=".json" class="hidden">
+                </label>
+                <button type="button" id="clearDataBtn" class="w-full py-2.5 px-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-rose-100 dark:hover:bg-rose-900/50 mt-2">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Hreinsa öll gögn / sýnisgögn
+                </button>
+            </div>
+
+            <div>
+                <div class="flex items-center justify-between mb-2.5 px-1">
+                    <h2 class="text-sm font-bold text-slate-700 dark:text-slate-200">Skráðar mælingar</h2>
+                    <span id="historyCount" class="text-xs font-semibold text-slate-500">0 færslur</span>
+                </div>
+                <div id="historyList" class="space-y-2.5"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ================= TILKYNNINGABORÐI (TOAST) ================= -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold shadow-xl flex items-center gap-2 transition-all duration-300 opacity-0 pointer-events-none translate-y-[-10px]">
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 dark:text-emerald-600"></i>
+        <span id="toastText">Vistað!</span>
+    </div>
+
+    <!-- ================= STAÐFESTINGARGLUGGI (CONFIRM MODAL) ================= -->
+    <div id="confirmModal" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" style="display: none;">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl p-5 max-w-xs w-full shadow-2xl border border-slate-200 dark:border-slate-800">
+            <h3 id="modalTitle" class="text-base font-extrabold text-slate-900 dark:text-white mb-1.5">Staðfesta aðgerð</h3>
+            <p id="modalMessage" class="text-xs text-slate-600 dark:text-slate-400 mb-5">Ertu viss um að þú viljir halda áfram?</p>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" id="modalCancelBtn" class="py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold">Hætta við</button>
+                <button type="button" id="modalConfirmBtn" class="py-2.5 rounded-2xl bg-rose-600 text-white text-xs font-bold">Eyða</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= VIKU- & MÁNAÐARSAMANTEKT (SUMMARY MODAL) ================= -->
+    <div id="summaryModal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="summaryTitle">
+        <div id="summaryModalCard" class="bg-white dark:bg-slate-900 rounded-[28px] max-w-sm w-full shadow-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden">
+            <!-- Efri litaborði -->
+            <div id="summaryModalHeader" class="p-5 text-white bg-gradient-to-br from-teal-600 to-cyan-700 relative">
+                <button id="summaryCloseTopBtn" type="button" aria-label="Loka glugga" onclick="closeSummaryModal()" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 active:scale-95 flex items-center justify-center text-white transition-all cursor-pointer">
+                    <span class="text-lg font-bold leading-none select-none">&times;</span>
+                </button>
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-[11px] font-bold uppercase tracking-wider mb-2.5">
+                    <i id="summaryBadgeIcon" data-lucide="calendar-days" class="w-3.5 h-3.5"></i>
+                    <span id="summaryBadgeText">Vikusamantekt</span>
+                </div>
+                <h3 id="summaryTitle" class="text-xl font-extrabold leading-tight pr-8">Góða viku framundan!</h3>
+                <p id="summarySubtitle" class="text-xs text-white/85 mt-1 font-medium"></p>
+            </div>
+
+            <!-- Innihald og tölfræði -->
+            <div class="p-5 space-y-4">
+                <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-700/60">
+                    <p id="summaryMotivation" class="text-xs leading-relaxed font-medium text-slate-700 dark:text-slate-200"></p>
+                </div>
+
+                <div id="summaryStatsGrid" class="grid grid-cols-2 gap-2.5"></div>
+
+                <div class="flex items-center gap-2.5 p-3 rounded-2xl bg-teal-50/70 dark:bg-teal-950/40 border border-teal-100 dark:border-teal-900/50 text-teal-900 dark:text-teal-200">
+                    <i data-lucide="target" class="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0"></i>
+                    <p id="summaryEtaText" class="text-[11px] font-semibold leading-snug"></p>
+                </div>
+
+                <button id="summaryCloseBtn" type="button" onclick="closeSummaryModal()" class="w-full py-3.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold shadow-md shadow-teal-600/20 active:scale-[0.98] transition-all cursor-pointer">
+                    Aftur í appið
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= BOTNSTIKA (BOTTOM NAVIGATION) ================= -->
+    <nav class="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-lg border-t border-slate-200/80 dark:border-slate-800/80 px-2">
+        <div class="max-w-lg mx-auto grid grid-cols-4 h-16 items-center">
+            <button type="button" data-tab="dashboard" class="nav-btn flex flex-col items-center justify-center gap-1 text-teal-600 dark:text-teal-400">
+                <span class="nav-pill px-4 py-1 rounded-full bg-teal-100/80 dark:bg-teal-900/50 transition-colors">
+                    <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                </span>
+                <span class="text-[10px] font-bold">Yfirlit</span>
+            </button>
+
+            <button type="button" data-tab="log" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-500 dark:text-slate-400">
+                <span class="nav-pill px-4 py-1 rounded-full transition-colors">
+                    <i data-lucide="plus-square" class="w-5 h-5"></i>
+                </span>
+                <span class="text-[10px] font-bold">Skrá</span>
+            </button>
+
+            <button type="button" data-tab="charts" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-500 dark:text-slate-400">
+                <span class="nav-pill px-4 py-1 rounded-full transition-colors">
+                    <i data-lucide="line-chart" class="w-5 h-5"></i>
+                </span>
+                <span class="text-[10px] font-bold">Gröf</span>
+            </button>
+
+            <button type="button" data-tab="history" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-500 dark:text-slate-400">
+                <span class="nav-pill px-4 py-1 rounded-full transition-colors">
+                    <i data-lucide="history" class="w-5 h-5"></i>
+                </span>
+                <span class="text-[10px] font-bold">Saga</span>
+            </button>
+        </div>
+    </nav>
+
+    <script>
+        // ================= GAGNALYKLAR & UPPHAFSSTAÐA =================
+        const STORAGE_KEY_DATA = 'heilsumaelir_measurements_v1';
+        const STORAGE_KEY_SETTINGS = 'heilsumaelir_settings_v1';
+        const STORAGE_KEY_THEME = 'heilsumaelir_theme';
+        const STORAGE_KEY_LAST_WEEK = 'heilsumaelir_last_week_seen';
+        const STORAGE_KEY_LAST_MONTH = 'heilsumaelir_last_month_seen';
+
+        let measurements = [];
+        let settings = {
+            targetWeight: 78.0,
+            heightCm: 180
+        };
+        let activeTab = 'dashboard';
+        let activeChartType = 'weight';
+        let chartInstance = null;
+        let modalCallback = null;
+
+        // Sýnismælingar (8 vikur aftur í tímann)
+        function generateDemoData() {
+            const demo = [];
+            const today = new Date();
+            const weights = [86.8, 86.1, 85.4, 84.9, 84.2, 83.6, 83.1, 82.4];
+            const fats = [23.8, 23.4, 22.9, 22.5, 22.0, 21.7, 21.3, 20.8];
+            const muscles = [62.1, 62.2, 62.3, 62.4, 62.6, 62.7, 62.8, 63.0];
+            const waters = [55.2, 55.5, 55.9, 56.1, 56.5, 56.7, 57.0, 57.3];
+            const bones = [3.3, 3.3, 3.3, 3.3, 3.4, 3.4, 3.4, 3.4];
+            const sysArr = [128, 126, 127, 124, 123, 122, 121, 119];
+            const diaArr = [84, 83, 82, 81, 80, 79, 78, 77];
+            const hrArr = [68, 67, 66, 65, 64, 63, 62, 61];
+
+            for (let i = 0; i < 8; i++) {
+                const d = new Date(today);
+                d.setDate(today.getDate() - (7 - i) * 7);
+                const dateStr = d.toISOString().split('T')[0];
+                const hM = 1.80;
+                const bmi = parseFloat((weights[i] / (hM * hM)).toFixed(1));
+                demo.push({
+                    id: 'demo-' + i,
+                    date: dateStr,
+                    weight: weights[i],
+                    height: 180,
+                    bmi: bmi,
+                    sys: sysArr[i],
+                    dia: diaArr[i],
+                    hr: hrArr[i],
+                    fat: fats[i],
+                    muscle: muscles[i],
+                    water: waters[i],
+                    bone: bones[i]
+                });
+            }
+            return demo;
+        }
+
+        function loadData() {
+            const savedSettings = localStorage.getItem(STORAGE_KEY_SETTINGS);
+            if (savedSettings) {
+                try { settings = JSON.parse(savedSettings); } catch (e) {}
+            }
+
+            const savedData = localStorage.getItem(STORAGE_KEY_DATA);
+            if (savedData !== null) {
+                try {
+                    measurements = JSON.parse(savedData);
+                } catch (e) {
+                    measurements = [];
+                }
+            } else {
+                measurements = generateDemoData();
+                saveData();
+            }
+            sortMeasurements();
+        }
+
+        function saveData() {
+            sortMeasurements();
+            localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(measurements));
+        }
+
+        function saveSettings() {
+            localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(settings));
+        }
+
+        function sortMeasurements() {
+            measurements.sort((a, b) => new Date(a.date) - new Date(b.date));
+        }
+
+        // ================= ÞEMA (DARK / LIGHT) =================
+        function initTheme() {
+            const saved = localStorage.getItem(STORAGE_KEY_THEME);
+            if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            }
+            document.getElementById('themeToggleBtn').addEventListener('click', () => {
+                document.documentElement.classList.toggle('dark');
+                const isDark = document.documentElement.classList.contains('dark');
+                localStorage.setItem(STORAGE_KEY_THEME, isDark ? 'dark' : 'light');
+                if (activeTab === 'charts') renderChart();
+            });
+        }
+
+        // ================= HJÁLPARFÖLL =================
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            document.getElementById('toastText').textContent = msg;
+            t.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-[-10px]');
+            setTimeout(() => {
+                t.classList.add('opacity-0', 'pointer-events-none', 'translate-y-[-10px]');
+            }, 2600);
+        }
+
+        function openConfirmModal(title, message, onConfirm, confirmText = 'Eyða') {
+            document.getElementById('modalTitle').textContent = title;
+            document.getElementById('modalMessage').textContent = message;
+            document.getElementById('modalConfirmBtn').textContent = confirmText;
+            modalCallback = onConfirm;
+            document.getElementById('confirmModal').style.display = 'flex';
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirmModal').style.display = 'none';
+            modalCallback = null;
+        }
+
+        function formatDateIs(dateStr) {
+            const d = new Date(dateStr + 'T00:00:00');
+            return d.toLocaleDateString('is-IS', { day: 'numeric', month: 'short', year: 'numeric' });
+        }
+
+        function formatShortDateIs(dateStr) {
+            const d = new Date(dateStr + 'T00:00:00');
+            return d.toLocaleDateString('is-IS', { day: 'numeric', month: 'short' });
+        }
+
+        // Línuleg aðhvarfsgreining (Linear Regression) fyrir þyngdarþróun
+        function calculateWeightTrend(data) {
+            const valid = data.filter(m => typeof m.weight === 'number' && !isNaN(m.weight));
+            if (valid.length < 2) return null;
+
+            const t0 = new Date(valid[0].date + 'T00:00:00').getTime();
+            const msPerDay = 86400000;
+
+            const xs = valid.map(m => (new Date(m.date + 'T00:00:00').getTime() - t0) / msPerDay);
+            const ys = valid.map(m => m.weight);
+
+            const n = xs.length;
+            const sumX = xs.reduce((a, b) => a + b, 0);
+            const sumY = ys.reduce((a, b) => a + b, 0);
+            const sumXY = xs.reduce((sum, x, i) => sum + x * ys[i], 0);
+            const sumXX = xs.reduce((sum, x) => sum + x * x, 0);
+
+            const denom = (n * sumXX - sumX * sumX);
+            if (denom === 0) return null;
+
+            const slopePerDay = (n * sumXY - sumX * sumY) / denom;
+            const intercept = (sumY - slopePerDay * sumX) / n;
+
+            return { t0, slopePerDay, intercept, slopePerWeek: slopePerDay * 7, count: n };
+        }
+
+        function getBPStatus(sys, dia) {
+            if (!sys || !dia) return { text: 'Ekki skráð', color: 'text-slate-400' };
+            if (sys < 120 && dia < 80) return { text: 'Ákjósanlegur', color: 'text-emerald-600 dark:text-emerald-400' };
+            if (sys <= 129 && dia < 85) return { text: 'Eðlilegur', color: 'text-teal-600 dark:text-teal-400' };
+            if (sys <= 139 || dia <= 89) return { text: 'Í hærra lagi', color: 'text-amber-600 dark:text-amber-400' };
+            return { text: 'Hár blóðþrýstingur', color: 'text-rose-600 dark:text-rose-400' };
+        }
+
+        function getBMIStatus(bmi) {
+            if (!bmi) return { text: 'Ekki skráð', color: 'text-slate-400' };
+            if (bmi < 18.5) return { text: 'Undir kjörþyngd', color: 'text-sky-600 dark:text-sky-400' };
+            if (bmi < 25) return { text: 'Kjörþyngd', color: 'text-emerald-600 dark:text-emerald-400' };
+            if (bmi < 30) return { text: 'Yfir kjörþyngd', color: 'text-amber-600 dark:text-amber-400' };
+            return { text: 'Offita', color: 'text-rose-600 dark:text-rose-400' };
+        }
+
+        // ================= FLIPASTÝRING =================
+        function switchTab(tabName) {
+            activeTab = tabName;
+            document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+            document.getElementById('view-' + tabName).classList.remove('hidden');
+
+            const subtitles = {
+                dashboard: 'Yfirlit og staða',
+                log: 'Skrá nýja mælingu',
+                charts: 'Þróun og línurit',
+                history: 'Saga, markmið og stillingar'
+            };
+            document.getElementById('headerSubtitle').textContent = subtitles[tabName];
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                const pill = btn.querySelector('.nav-pill');
+                if (btn.dataset.tab === tabName) {
+                    btn.classList.add('text-teal-600', 'dark:text-teal-400');
+                    btn.classList.remove('text-slate-500', 'dark:text-slate-400');
+                    pill.classList.add('bg-teal-100/80', 'dark:bg-teal-900/50');
+                } else {
+                    btn.classList.remove('text-teal-600', 'dark:text-teal-400');
+                    btn.classList.add('text-slate-500', 'dark:text-slate-400');
+                    pill.classList.remove('bg-teal-100/80', 'dark:bg-teal-900/50');
+                }
+            });
+
+            if (tabName === 'dashboard') renderDashboard();
+            if (tabName === 'charts') renderChart();
+            if (tabName === 'history') renderHistory();
+            if (tabName === 'log') prepareLogForm();
+
+            window.scrollTo({ top: 0, behavior: 'instant' });
+        }
+
+        // ================= 1. YFIRLIT =================
+        function renderDashboard() {
+            const target = parseFloat(settings.targetWeight) || 78.0;
+            document.getElementById('dashTargetWeight').textContent = target.toFixed(1);
+
+            if (measurements.length === 0) {
+                document.getElementById('dashCurrentWeight').textContent = '--';
+                document.getElementById('dashWeightDelta').textContent = 'Engar mælingar skráðar';
+                document.getElementById('dashRemainingKg').textContent = '-- kg';
+                document.getElementById('dashStartLabel').textContent = 'Upphaf: --';
+                document.getElementById('dashProgressPct').textContent = '0%';
+                document.getElementById('dashProgressBar').style.width = '0%';
+                document.getElementById('dashEtaDate').textContent = 'Vantar mælingar';
+                document.getElementById('dashEtaSub').textContent = 'Skráðu að minnsta kosti 2 mælingar til að fá spá.';
+                document.getElementById('dashLastDate').textContent = 'Engin gögn';
+                ['dashBP', 'dashHR', 'dashBMI', 'dashFat', 'dashMuscle', 'dashWater', 'dashBone'].forEach(id => {
+                    document.getElementById(id).textContent = '--';
+                });
+                return;
+            }
+
+            const latest = measurements[measurements.length - 1];
+            const first = measurements[0];
+            const prev = measurements.length > 1 ? measurements[measurements.length - 2] : null;
+
+            document.getElementById('dashLastDate').textContent = 'Síðast: ' + formatDateIs(latest.date);
+            document.getElementById('dashCurrentWeight').textContent = latest.weight.toFixed(1);
+
+            const totalDiff = latest.weight - first.weight;
+            const prevDiff = prev ? (latest.weight - prev.weight) : 0;
+            const sign = totalDiff > 0 ? '+' : '';
+            document.getElementById('dashWeightDelta').textContent =
+                prev ? `${sign}${totalDiff.toFixed(1)} kg frá upphafi (${prevDiff > 0 ? '+' : ''}${prevDiff.toFixed(1)} kg síðast)`
+                     : 'Fyrsta mælingin skráð';
+
+            const remaining = latest.weight - target;
+            document.getElementById('dashRemainingKg').textContent =
+                Math.abs(remaining) < 0.05 ? 'Náð! 🎉' : `${Math.abs(remaining).toFixed(1)} kg`;
+
+            document.getElementById('dashStartLabel').textContent = `Upphaf: ${first.weight.toFixed(1)} kg`;
+            let progressPct = 0;
+            const totalNeeded = first.weight - target;
+            if (Math.abs(totalNeeded) > 0.01) {
+                progressPct = ((first.weight - latest.weight) / totalNeeded) * 100;
+            } else {
+                progressPct = 100;
+            }
+            progressPct = Math.max(0, Math.min(100, Math.round(progressPct)));
+            document.getElementById('dashProgressPct').textContent = progressPct + '%';
+            document.getElementById('dashProgressBar').style.width = progressPct + '%';
+
+            const trend = calculateWeightTrend(measurements);
+            const etaDateEl = document.getElementById('dashEtaDate');
+            const etaSubEl = document.getElementById('dashEtaSub');
+
+            if (Math.abs(remaining) < 0.1) {
+                etaDateEl.textContent = 'Markmiði er náð! 🎉';
+                etaSubEl.textContent = 'Til hamingju með árangurinn.';
+            } else if (!trend) {
+                etaDateEl.textContent = 'Vantar fleiri mælingar';
+                etaSubEl.textContent = 'Skráðu minnst 2 mælingar á mismunandi dögum.';
+            } else {
+                const needLoss = latest.weight > target;
+                const movingRightWay = needLoss ? trend.slopePerDay < -0.005 : trend.slopePerDay > 0.005;
+
+                if (!movingRightWay) {
+                    etaDateEl.textContent = 'Breyting ekki í átt að markmiði';
+                    const wk = trend.slopePerWeek;
+                    etaSubEl.textContent = `Meðalbreyting er ${wk > 0 ? '+' : ''}${wk.toFixed(2)} kg / viku.`;
+                } else {
+                    const daysLeft = Math.ceil(Math.abs(remaining / trend.slopePerDay));
+                    if (daysLeft > 365 * 5) {
+                        etaDateEl.textContent = 'Yfir 5 ár á núverandi hraða';
+                        etaSubEl.textContent = `Meðalhraði: ${trend.slopePerWeek.toFixed(2)} kg / viku.`;
+                    } else {
+                        const targetDate = new Date();
+                        targetDate.setDate(targetDate.getDate() + daysLeft);
+                        etaDateEl.textContent = targetDate.toLocaleDateString('is-IS', { day: 'numeric', month: 'long', year: 'numeric' });
+                        const weeksLeft = Math.round(daysLeft / 7);
+                        etaSubEl.textContent = `Um ${weeksLeft} ${weeksLeft === 1 ? 'vika' : 'vikur'} eftir (${trend.slopePerWeek > 0 ? '+' : ''}${trend.slopePerWeek.toFixed(2)} kg/viku)`;
+                    }
+                }
+            }
+
+            if (latest.sys && latest.dia) {
+                document.getElementById('dashBP').textContent = `${latest.sys}/${latest.dia}`;
+                const st = getBPStatus(latest.sys, latest.dia);
+                const el = document.getElementById('dashBPStatus');
+                el.textContent = st.text;
+                el.className = 'text-[11px] font-semibold mt-1 ' + st.color;
+            } else {
+                document.getElementById('dashBP').textContent = '--/--';
+                document.getElementById('dashBPStatus').textContent = 'Ekki skráð';
+            }
+
+            document.getElementById('dashHR').textContent = latest.hr ? latest.hr : '--';
+            document.getElementById('dashHRStatus').textContent = latest.hr ? (latest.hr < 60 ? 'Mjög góður / lágur' : latest.hr <= 75 ? 'Eðlilegur hvíldarpúls' : 'Í hærra lagi') : 'Ekki skráð';
+
+            const bmiVal = latest.bmi || (settings.heightCm ? (latest.weight / Math.pow(settings.heightCm / 100, 2)) : null);
+            if (bmiVal) {
+                document.getElementById('dashBMI').textContent = parseFloat(bmiVal).toFixed(1);
+                const st = getBMIStatus(bmiVal);
+                const el = document.getElementById('dashBMIStatus');
+                el.textContent = st.text;
+                el.className = 'text-[11px] font-semibold mt-1 ' + st.color;
+            } else {
+                document.getElementById('dashBMI').textContent = '--';
+                document.getElementById('dashBMIStatus').textContent = 'Vantar hæð';
+            }
+
+            document.getElementById('dashFat').textContent = latest.fat ? latest.fat.toFixed(1) : '--';
+            if (latest.fat && first.fat && latest !== first) {
+                const fDiff = latest.fat - first.fat;
+                document.getElementById('dashFatDelta').textContent = `${fDiff > 0 ? '+' : ''}${fDiff.toFixed(1)}% frá upphafi`;
+            } else {
+                document.getElementById('dashFatDelta').textContent = latest.fat ? 'Skráð gildi' : 'Ekki skráð';
+            }
+
+            document.getElementById('dashMuscle').textContent = latest.muscle ? latest.muscle.toFixed(1) : '--';
+            document.getElementById('dashWater').textContent = latest.water ? latest.water.toFixed(1) : '--';
+            document.getElementById('dashBone').textContent = latest.bone ? latest.bone.toFixed(1) : '--';
+        }
+
+        // ================= 2. SKRÁNINGARFORM =================
+        function prepareLogForm() {
+            const today = new Date().toISOString().split('T')[0];
+            if (!document.getElementById('inputDate').value) {
+                document.getElementById('inputDate').value = today;
+            }
+            if (!document.getElementById('inputHeight').value && settings.heightCm) {
+                document.getElementById('inputHeight').value = settings.heightCm;
+            }
+        }
+
+        function autoCalcBMI() {
+            const w = parseFloat(document.getElementById('inputWeight').value);
+            const h = parseFloat(document.getElementById('inputHeight').value);
+            if (w > 0 && h > 50) {
+                document.getElementById('inputBMI').value = (w / Math.pow(h / 100, 2)).toFixed(1);
+            }
+        }
+
+        document.getElementById('inputWeight').addEventListener('input', autoCalcBMI);
+        document.getElementById('inputHeight').addEventListener('input', autoCalcBMI);
+
+        document.getElementById('measurementForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const getNum = (id) => {
+                const v = document.getElementById(id).value;
+                return v === '' ? null : parseFloat(v);
+            };
+
+            const date = document.getElementById('inputDate').value;
+            const weight = getNum('inputWeight');
+            const height = getNum('inputHeight') || settings.heightCm;
+
+            if (!date || !weight) {
+                showToast('Vinsamlegast sláðu inn dagsetningu og þyngd');
+                return;
+            }
+
+            if (height) {
+                settings.heightCm = height;
+                saveSettings();
+            }
+
+            measurements.push({
+                id: 'm-' + Date.now(),
+                date,
+                weight,
+                height,
+                bmi: getNum('inputBMI'),
+                sys: getNum('inputSys'),
+                dia: getNum('inputDia'),
+                hr: getNum('inputHR'),
+                fat: getNum('inputFat'),
+                muscle: getNum('inputMuscle'),
+                water: getNum('inputWater'),
+                bone: getNum('inputBone')
+            });
+            saveData();
+
+            e.target.reset();
+            document.getElementById('inputDate').value = new Date().toISOString().split('T')[0];
+            document.getElementById('inputHeight').value = settings.heightCm || '';
+
+            showToast('Mæling vistuð!');
+            switchTab('dashboard');
+        });
+
+        // ================= 3. GRÖF (CHART.JS) =================
+        document.querySelectorAll('.chart-tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                activeChartType = btn.dataset.chart;
+                document.querySelectorAll('.chart-tab-btn').forEach(b => {
+                    if (b.dataset.chart === activeChartType) {
+                        b.className = 'chart-tab-btn shrink-0 px-4 py-2 rounded-2xl text-xs font-bold bg-teal-600 text-white shadow-sm transition-colors';
+                    } else {
+                        b.className = 'chart-tab-btn shrink-0 px-4 py-2 rounded-2xl text-xs font-bold bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 transition-colors';
+                    }
+                });
+                renderChart();
+            });
+        });
+
+        function renderChart() {
+            const ctx = document.getElementById('mainChart').getContext('2d');
+            if (chartInstance) chartInstance.destroy();
+
+            const isDark = document.documentElement.classList.contains('dark');
+            const gridColor = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.06)';
+            const textColor = isDark ? '#94a3b8' : '#64748b';
+
+            const titleEl = document.getElementById('chartTitle');
+            const descEl = document.getElementById('chartDesc');
+            const statsEl = document.getElementById('chartStatsContent');
+
+            if (measurements.length === 0) {
+                titleEl.textContent = 'Engin gögn enn';
+                descEl.textContent = 'Skráðu mælingu til að sjá gröf.';
+                statsEl.innerHTML = '';
+                return;
+            }
+
+            const labels = measurements.map(m => formatShortDateIs(m.date));
+            let datasets = [];
+
+            if (activeChartType === 'weight') {
+                titleEl.textContent = 'Þyngdarþróun og markmið';
+                descEl.textContent = 'Raunþyngd, trendlína og markmiðslína';
+                const weights = measurements.map(m => m.weight);
+
+                datasets.push({
+                    label: 'Þyngd (kg)',
+                    data: weights,
+                    borderColor: '#0d9488',
+                    backgroundColor: 'rgba(13, 148, 136, 0.12)',
+                    borderWidth: 3,
+                    fill: true,
+                    tension: 0.3,
+                    pointRadius: 4,
+                    pointBackgroundColor: '#0d9488'
+                });
+
+                datasets.push({
+                    label: 'Markmið (kg)',
+                    data: measurements.map(() => settings.targetWeight),
+                    borderColor: '#10b981',
+                    borderWidth: 2,
+                    borderDash: [6, 6],
+                    pointRadius: 0,
+                    fill: false
+                });
+
+                const trend = calculateWeightTrend(measurements);
+                if (trend) {
+                    const trendData = measurements.map(m => {
+                        const x = (new Date(m.date + 'T00:00:00').getTime() - trend.t0) / 86400000;
+                        return parseFloat((trend.intercept + trend.slopePerDay * x).toFixed(2));
+                    });
+                    datasets.push({
+                        label: 'Trendlína',
+                        data: trendData,
+                        borderColor: '#f59e0b',
+                        borderWidth: 2,
+                        borderDash: [3, 3],
+                        pointRadius: 0,
+                        fill: false
+                    });
+                }
+
+                const minW = Math.min(...weights);
+                const maxW = Math.max(...weights);
+                const avgW = weights.reduce((a, b) => a + b, 0) / weights.length;
+                statsEl.innerHTML = `
+                    <div class="p-2 rounded-2xl bg-slate-50 dark:bg-slate-800/60"><p class="text-[10px] text-slate-400 font-semibold">Lægst</p><p class="text-sm font-extrabold">${minW.toFixed(1)} kg</p></div>
+                    <div class="p-2 rounded-2xl bg-slate-50 dark:bg-slate-800/60"><p class="text-[10px] text-slate-400 font-semibold">Meðaltal</p><p class="text-sm font-extrabold">${avgW.toFixed(1)} kg</p></div>
+                    <div class="p-2 rounded-2xl bg-slate-50 dark:bg-slate-800/60"><p class="text-[10px] text-slate-400 font-semibold">Hæst</p><p class="text-sm font-extrabold">${maxW.toFixed(1)} kg</p></div>
+                `;
+            } else if (activeChartType === 'composition') {
+                titleEl.textContent = 'Líkamsamsetning';
+                descEl.textContent = 'Fita (%), Vatn (%), Vöðvar (kg) og Bein (kg)';
+                datasets = [
+                    { label: 'Fita (%)', data: measurements.map(m => m.fat), borderColor: '#f97316', backgroundColor: '#f97316', tension: 0.3, borderWidth: 2.5, spanGaps: true },
+                    { label: 'Vatn (%)', data: measurements.map(m => m.water), borderColor: '#0284c7', backgroundColor: '#0284c7', tension: 0.3, borderWidth: 2.5, spanGaps: true },
+                    { label: 'Vöðvar (kg)', data: measurements.map(m => m.muscle), borderColor: '#0d9488', backgroundColor: '#0d9488', tension: 0.3, borderWidth: 2.5, spanGaps: true },
+                    { label: 'Bein (kg)', data: measurements.map(m => m.bone), borderColor: '#64748b', backgroundColor: '#64748b', tension: 0.3, borderWidth: 2, spanGaps: true }
+                ];
+                const last = measurements[measurements.length - 1];
+                statsEl.innerHTML = `
+                    <div class="p-2 rounded-2xl bg-orange-50/70 dark:bg-orange-950/30"><p class="text-[10px] text-orange-600 font-semibold">Fita</p><p class="text-sm font-extrabold">${last.fat ?? '--'}%</p></div>
+                    <div class="p-2 rounded-2xl bg-sky-50/70 dark:bg-sky-950/30"><p class="text-[10px] text-sky-600 font-semibold">Vatn</p><p class="text-sm font-extrabold">${last.water ?? '--'}%</p></div>
+                    <div class="p-2 rounded-2xl bg-teal-50/70 dark:bg-teal-950/30"><p class="text-[10px] text-teal-600 font-semibold">Vöðvar</p><p class="text-sm font-extrabold">${last.muscle ?? '--'} kg</p></div>
+                `;
+            } else if (activeChartType === 'heart') {
+                titleEl.textContent = 'Hjarta og æðar';
+                descEl.textContent = 'Blóðþrýstingur (efri/neðri) og hvíldarpúls';
+                datasets = [
+                    { label: 'Efri (Systolic)', data: measurements.map(m => m.sys), borderColor: '#e11d48', backgroundColor: '#e11d48', tension: 0.3, borderWidth: 2.5, spanGaps: true },
+                    { label: 'Neðri (Diastolic)', data: measurements.map(m => m.dia), borderColor: '#fb7185', backgroundColor: '#fb7185', tension: 0.3, borderWidth: 2.5, spanGaps: true },
+                    { label: 'Hvíldarpúls', data: measurements.map(m => m.hr), borderColor: '#d97706', backgroundColor: '#d97706', tension: 0.3, borderWidth: 2, borderDash: [4, 4], spanGaps: true }
+                ];
+                const last = measurements[measurements.length - 1];
+                statsEl.innerHTML = `
+                    <div class="p-2 rounded-2xl bg-rose-50/70 dark:bg-rose-950/30"><p class="text-[10px] text-rose-600 font-semibold">Efri</p><p class="text-sm font-extrabold">${last.sys ?? '--'}</p></div>
+                    <div class="p-2 rounded-2xl bg-rose-50/70 dark:bg-rose-950/30"><p class="text-[10px] text-rose-500 font-semibold">Neðri</p><p class="text-sm font-extrabold">${last.dia ?? '--'}</p></div>
+                    <div class="p-2 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30"><p class="text-[10px] text-amber-600 font-semibold">Púls</p><p class="text-sm font-extrabold">${last.hr ?? '--'}</p></div>
+                `;
+            } else if (activeChartType === 'bmi') {
+                titleEl.textContent = 'BMI Þróun';
+                descEl.textContent = 'Líkamsþyngdarstuðull yfir tíma';
+                const bmis = measurements.map(m => m.bmi);
+                datasets = [{
+                    label: 'BMI',
+                    data: bmis,
+                    borderColor: '#4f46e5',
+                    backgroundColor: 'rgba(79, 70, 229, 0.12)',
+                    fill: true,
+                    tension: 0.3,
+                    borderWidth: 3,
+                    spanGaps: true
+                }];
+                const valid = bmis.filter(Boolean);
+                const last = valid.length ? valid[valid.length - 1] : null;
+                statsEl.innerHTML = `
+                    <div class="p-2 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 col-span-3"><p class="text-[10px] text-indigo-600 font-semibold">Núverandi BMI</p><p class="text-base font-extrabold">${last ? last.toFixed(1) : '--'} (${getBMIStatus(last).text})</p></div>
+                `;
+            }
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: { labels, datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { color: textColor, boxWidth: 10, usePointStyle: true, font: { size: 11, weight: '600' } }
+                        }
+                    },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: textColor, font: { size: 10, weight: '600' } } },
+                        y: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 10 } } }
+                    }
+                }
+            });
+        }
+
+        // ================= 4. SAGA & STILLINGAR =================
+        function renderHistory() {
+            document.getElementById('settingTargetWeight').value = settings.targetWeight;
+            document.getElementById('settingHeight').value = settings.heightCm;
+            document.getElementById('historyCount').textContent = `${measurements.length} ${measurements.length === 1 ? 'færsla' : 'færslur'}`;
+
+            const list = document.getElementById('historyList');
+            if (measurements.length === 0) {
+                list.innerHTML = `<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 text-center text-xs text-slate-400 border border-slate-200/70 dark:border-slate-800">Engar mælingar skráðar.</div>`;
+                return;
+            }
+
+            const reversed = [...measurements].reverse();
+            list.innerHTML = reversed.map(m => `
+                <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-800 shadow-sm flex items-center justify-between gap-3">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-2">
+                            <span class="text-sm font-extrabold text-slate-900 dark:text-white">${m.weight.toFixed(1)} kg</span>
+                            <span class="text-[11px] font-semibold text-slate-400">${formatDateIs(m.date)}</span>
+                        </div>
+                        <div class="flex flex-wrap gap-x-3 gap-y-1 mt-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                            ${m.sys && m.dia ? `<span>${m.sys}/${m.dia} mmHg</span>` : ''}
+                            ${m.hr ? `<span>${m.hr} bpm</span>` : ''}
+                            ${m.bmi ? `<span>BMI ${m.bmi}</span>` : ''}
+                            ${m.fat ? `<span>Fita ${m.fat}%</span>` : ''}
+                            ${m.muscle ? `<span>Vöðvar ${m.muscle} kg</span>` : ''}
+                            ${m.water ? `<span>Vatn ${m.water}%</span>` : ''}
+                            ${m.bone ? `<span>Bein ${m.bone} kg</span>` : ''}
+                        </div>
+                    </div>
+                    <button type="button" onclick="requestDelete('${m.id}')" aria-label="Eyða færslu" class="p-2.5 rounded-2xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors shrink-0">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            `).join('');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function requestDelete(id) {
+            openConfirmModal('Eyða mælingu', 'Ertu viss um að þú viljir eyða þessari mælingu?', () => {
+                measurements = measurements.filter(m => m.id !== id);
+                saveData();
+                renderHistory();
+                showToast('Mælingu eytt');
+            });
+        }
+
+        document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+            const tw = parseFloat(document.getElementById('settingTargetWeight').value);
+            const h = parseFloat(document.getElementById('settingHeight').value);
+            if (!isNaN(tw) && tw > 20) settings.targetWeight = tw;
+            if (!isNaN(h) && h > 50) settings.heightCm = h;
+            saveSettings();
+            showToast('Stillingar vistaðar!');
+        });
+
+        document.getElementById('exportJsonBtn').addEventListener('click', () => {
+            const payload = { settings, measurements };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `heilsumaelir-afrit-${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('JSON afrit sótt');
+        });
+
+        document.getElementById('exportCsvBtn').addEventListener('click', () => {
+            const headers = ['Dagsetning', 'Thyngd_kg', 'Haed_cm', 'BMI', 'Efri_BP', 'Nedri_BP', 'Hvildarpuls', 'Fita_pct', 'Vodvar_kg', 'Vatn_pct', 'Bein_kg'];
+            const rows = measurements.map(m => [
+                m.date, m.weight ?? '', m.height ?? '', m.bmi ?? '',
+                m.sys ?? '', m.dia ?? '', m.hr ?? '', m.fat ?? '',
+                m.muscle ?? '', m.water ?? '', m.bone ?? ''
+            ].join(','));
+            const csv = [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `heilsumaelir-${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('CSV skrá sótt');
+        });
+
+        document.getElementById('importJsonInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const data = JSON.parse(ev.target.result);
+                    if (Array.isArray(data.measurements)) {
+                        measurements = data.measurements;
+                        if (data.settings) settings = data.settings;
+                        saveData();
+                        saveSettings();
+                        renderHistory();
+                        showToast('Gögn sótt inn!');
+                    } else {
+                        showToast('Ógild JSON skrá');
+                    }
+                } catch (err) {
+                    showToast('Gat ekki lesið skrána');
+                }
+            };
+            reader.readAsText(file);
+            e.target.value = '';
+        });
+
+        document.getElementById('clearDataBtn').addEventListener('click', () => {
+            openConfirmModal(
+                'Hreinsa öll gögn',
+                'Þetta eyðir öllum skráðum mælingum (líka sýnisgögnum) svo þú getir byrjað á núlli. Ertu viss?',
+                () => {
+                    measurements = [];
+                    saveData();
+                    renderHistory();
+                    showToast('Öll gögn hreinsuð');
+                },
+                'Hreinsa allt'
+            );
+        });
+
+        document.getElementById('modalCancelBtn').addEventListener('click', closeConfirmModal);
+        document.getElementById('modalConfirmBtn').addEventListener('click', () => {
+            const cb = modalCallback;
+            closeConfirmModal();
+            if (cb) cb();
+        });
+        document.getElementById('confirmModal').addEventListener('click', (e) => {
+            if (e.target.id === 'confirmModal') closeConfirmModal();
+        });
+
+        // ================= VIKU- OG MÁNAÐARSAMANTEKT =================
+        function getISOWeekKey(date) {
+            const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+            const dayNum = d.getUTCDay() || 7;
+            d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+            const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+            const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+            return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+        }
+
+        function getMonthKey(date) {
+            return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+        }
+
+        function averageOf(arr, key) {
+            const vals = arr.map(item => item[key]).filter(v => typeof v === 'number' && !isNaN(v));
+            if (vals.length === 0) return null;
+            return vals.reduce((a, b) => a + b, 0) / vals.length;
+        }
+
+        function openSummaryModal(type) {
+            const isMonthly = type === 'monthly';
+            const now = new Date();
+            const target = parseFloat(settings.targetWeight) || 78.0;
+
+            const header = document.getElementById('summaryModalHeader');
+            const badgeText = document.getElementById('summaryBadgeText');
+            const badgeIcon = document.getElementById('summaryBadgeIcon');
+            const titleEl = document.getElementById('summaryTitle');
+            const subEl = document.getElementById('summarySubtitle');
+            const motEl = document.getElementById('summaryMotivation');
+            const gridEl = document.getElementById('summaryStatsGrid');
+            const etaTextEl = document.getElementById('summaryEtaText');
+            const closeBtn = document.getElementById('summaryCloseBtn');
+
+            if (isMonthly) {
+                header.className = 'p-5 text-white bg-gradient-to-br from-indigo-600 via-purple-600 to-slate-900 relative';
+                closeBtn.className = 'w-full py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-md shadow-indigo-600/20 active:scale-[0.98] transition-all cursor-pointer';
+                badgeText.textContent = 'Mánaðarsamantekt';
+                if (badgeIcon) badgeIcon.setAttribute('data-lucide', 'sparkles');
+            } else {
+                header.className = 'p-5 text-white bg-gradient-to-br from-teal-600 to-cyan-700 relative';
+                closeBtn.className = 'w-full py-3.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold shadow-md shadow-teal-600/20 active:scale-[0.98] transition-all cursor-pointer';
+                badgeText.textContent = 'Vikusamantekt';
+                if (badgeIcon) badgeIcon.setAttribute('data-lucide', 'calendar-days');
+            }
+
+            const daysBack = isMonthly ? 30 : 7;
+            const cutoff = new Date(now);
+            cutoff.setDate(now.getDate() - daysBack);
+            const periodData = measurements.filter(m => new Date(m.date + 'T00:00:00') >= cutoff);
+
+            if (isMonthly) {
+                const prevMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+                const prevMonthName = prevMonth.toLocaleDateString('is-IS', { month: 'long', year: 'numeric' });
+                titleEl.textContent = 'Nýr mánuður, nýr kafli!';
+                subEl.textContent = `Yfirlit yfir ${prevMonthName} (síðustu 30 daga)`;
+            } else {
+                titleEl.textContent = 'Góða viku framundan!';
+                subEl.textContent = 'Samantekt síðustu 7 daga';
+            }
+
+            if (measurements.length === 0) {
+                motEl.textContent = 'Engar mælingar eru skráðar ennþá. Besta skrefið er að byrja — skráðu þína fyrstu mælingu í dag og fylgstu með árangrinum vaxa!';
+                gridEl.innerHTML = `<div class="col-span-2 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 text-center text-xs text-slate-400">Engar tölur til að sýna enn.</div>`;
+                etaTextEl.textContent = `Markmiðsþyngd þín er ${target.toFixed(1)} kg.`;
+            } else {
+                const dataToUse = periodData.length > 0 ? periodData : [measurements[measurements.length - 1]];
+                const firstEntry = dataToUse[0];
+                const lastEntry = dataToUse[dataToUse.length - 1];
+                const weightDiff = lastEntry.weight - firstEntry.weight;
+                const remaining = lastEntry.weight - target;
+
+                const avgSys = averageOf(dataToUse, 'sys');
+                const avgDia = averageOf(dataToUse, 'dia');
+                const avgHR = averageOf(dataToUse, 'hr');
+                const avgFat = averageOf(dataToUse, 'fat');
+                const avgMuscle = averageOf(dataToUse, 'muscle');
+                const avgBMI = averageOf(dataToUse, 'bmi');
+
+                const needLoss = lastEntry.weight > target;
+                if (Math.abs(remaining) < 0.1) {
+                    motEl.textContent = 'Til hamingju! Þú hefur náð markmiðsþyngdinni þinni 🎉 Næsta skref er að halda góðum venjum við og njóta árangursins.';
+                } else if (dataToUse.length < 2) {
+                    motEl.textContent = isMonthly
+                        ? 'Sérhvert stórt markmið hefst á litlum skrefum. Það skiptir öllu að halda áfram að skrá mælingar svo þú sjáir breytingarnar skýrt.'
+                        : 'Vel gert að mæta inn í nýja viku! Mundu að skrá mælingar reglulega til að sjá raunverulega þróun yfir vikuna.';
+                } else if ((needLoss && weightDiff < -0.1) || (!needLoss && weightDiff > 0.1)) {
+                    motEl.textContent = isMonthly
+                        ? `Frábær mánuður að baki! Þú færðist um ${Math.abs(weightDiff).toFixed(1)} kg í átt að markmiðinu. Stöðugleiki skilar mestum árangri — haltu nákvæmlega svona áfram!`
+                        : `Vel gert! Þyngdin fór um ${Math.abs(weightDiff).toFixed(1)} kg í rétta átt í vikunni. Þetta er frábær gangur — einbeittu þér að góðum venjum áfram!`;
+                } else if (Math.abs(weightDiff) <= 0.1) {
+                    motEl.textContent = 'Þyngdin stóð nánast í stað á þessu tímabili — og það er fullkomlega eðlilegt! Líkaminn aðlagast oft í þrepum. Haltu áfram, árangurinn skilar sér.';
+                } else {
+                    motEl.textContent = `Þyngdin hækkaði aðeins (${weightDiff > 0 ? '+' : ''}${weightDiff.toFixed(1)} kg) á tímabilinu, en mundu að dagsveiflur, vatnssöfnun og stress skipta miklu máli. Ný ${isMonthly ? 'mánuður' : 'vika'} er tækifæri til að halda áfram!`;
+                }
+
+                const diffStr = dataToUse.length >= 2 ? `${weightDiff > 0 ? '+' : ''}${weightDiff.toFixed(1)} kg` : '1 mæling';
+                const diffColor = ((needLoss && weightDiff < 0) || (!needLoss && weightDiff > 0))
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : (Math.abs(weightDiff) <= 0.1 ? 'text-slate-800 dark:text-white' : 'text-amber-600 dark:text-amber-400');
+
+                let cardsHtml = `
+                    <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70">
+                        <p class="text-[10px] font-bold text-slate-400 uppercase">Þyngdarbreyting</p>
+                        <p class="text-base font-extrabold mt-0.5 ${diffColor}">${diffStr}</p>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70">
+                        <p class="text-[10px] font-bold text-slate-400 uppercase">Mælingar</p>
+                        <p class="text-base font-extrabold mt-0.5 text-slate-900 dark:text-white">${periodData.length} skráningar</p>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70">
+                        <p class="text-[10px] font-bold text-slate-400 uppercase">Meðalblóðþrýstingur</p>
+                        <p class="text-sm font-extrabold mt-0.5 text-rose-600 dark:text-rose-400">${avgSys && avgDia ? `${Math.round(avgSys)}/${Math.round(avgDia)}` : '--/--'}</p>
+                    </div>
+                    <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70">
+                        <p class="text-[10px] font-bold text-slate-400 uppercase">Meðalpúls</p>
+                        <p class="text-sm font-extrabold mt-0.5 text-amber-600 dark:text-amber-400">${avgHR ? `${Math.round(avgHR)} bpm` : '--'}</p>
+                    </div>
+                `;
+
+                if (isMonthly) {
+                    cardsHtml += `
+                        <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70">
+                            <p class="text-[10px] font-bold text-slate-400 uppercase">Meðalfita / Vöðvar</p>
+                            <p class="text-xs font-extrabold mt-0.5 text-slate-900 dark:text-white">${avgFat ? avgFat.toFixed(1) + '%' : '--'} / ${avgMuscle ? avgMuscle.toFixed(1) + ' kg' : '--'}</p>
+                        </div>
+                        <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70">
+                            <p class="text-[10px] font-bold text-slate-400 uppercase">Meðal-BMI</p>
+                            <p class="text-sm font-extrabold mt-0.5 text-indigo-600 dark:text-indigo-400">${avgBMI ? avgBMI.toFixed(1) : '--'}</p>
+                        </div>
+                    `;
+                }
+                gridEl.innerHTML = cardsHtml;
+
+                const trend = calculateWeightTrend(measurements);
+                if (Math.abs(remaining) < 0.1) {
+                    etaTextEl.textContent = 'Markmiðsþyngd náð! Frábært starf.';
+                } else if (trend && (needLoss ? trend.slopePerDay < -0.005 : trend.slopePerDay > 0.005)) {
+                    const daysLeft = Math.ceil(Math.abs(remaining / trend.slopePerDay));
+                    const weeksLeft = Math.round(daysLeft / 7);
+                    etaTextEl.textContent = `Eftir eru ${Math.abs(remaining).toFixed(1)} kg í markmiðið (${target.toFixed(1)} kg) — áætlað um ${weeksLeft} ${weeksLeft === 1 ? 'vika' : 'vikur'} eftir.`;
+                } else {
+                    etaTextEl.textContent = `Þú átt ${Math.abs(remaining).toFixed(1)} kg eftir í markmiðsþyngdina þína (${target.toFixed(1)} kg).`;
+                }
+            }
+
+            if (window.lucide) lucide.createIcons();
+            document.getElementById('summaryModal').style.display = 'flex';
+        }
+
+        function closeSummaryModal() {
+            const modal = document.getElementById('summaryModal');
+            if (modal) modal.style.display = 'none';
+        }
+
+        // Loka glugga ef smellt er á dökka bakgrunninn fyrir utan kortið
+        document.getElementById('summaryModal').addEventListener('click', (e) => {
+            if (e.target.id === 'summaryModal') closeSummaryModal();
+        });
+
+        function checkAutoSummaries() {
+            const now = new Date();
+            const currentWeekKey = getISOWeekKey(now);
+            const currentMonthKey = getMonthKey(now);
+
+            const lastWeekSeen = localStorage.getItem(STORAGE_KEY_LAST_WEEK);
+            const lastMonthSeen = localStorage.getItem(STORAGE_KEY_LAST_MONTH);
+
+            if (lastMonthSeen !== currentMonthKey && now.getDate() === 1) {
+                localStorage.setItem(STORAGE_KEY_LAST_MONTH, currentMonthKey);
+                localStorage.setItem(STORAGE_KEY_LAST_WEEK, currentWeekKey);
+                setTimeout(() => openSummaryModal('monthly'), 450);
+                return;
+            }
+
+            if (lastWeekSeen !== currentWeekKey) {
+                localStorage.setItem(STORAGE_KEY_LAST_WEEK, currentWeekKey);
+                setTimeout(() => openSummaryModal('weekly'), 450);
+            }
+        }
+
+        // ================= RÆSING =================
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initTheme();
+            loadData();
+            if (window.lucide) lucide.createIcons();
+            switchTab('dashboard');
+            checkAutoSummaries();
+        });
+    </script>
+</body>
+</html>
