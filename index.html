@@ -282,15 +282,22 @@
         <section id="view-log" class="tab-view hidden space-y-4">
             <form id="measurementForm" class="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-200/70 dark:border-slate-800 shadow-sm space-y-4">
                 <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-                    <h2 class="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                    <h2 id="formTitle" class="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
                         <i data-lucide="clipboard-plus" class="w-5 h-5 text-teal-600"></i> Ný mæling
                     </h2>
                     <span class="text-[11px] font-semibold text-slate-400">BMI reiknast sjálfkrafa</span>
                 </div>
 
-                <div>
-                    <label for="inputDate" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">Dagsetning</label>
-                    <input type="date" id="inputDate" required class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500">
+                <input type="hidden" id="editingId" value="">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="inputDate" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">Dagsetning</label>
+                        <input type="date" id="inputDate" required class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    </div>
+                    <div>
+                        <label for="inputTime" class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">Tími</label>
+                        <input type="time" id="inputTime" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    </div>
                 </div>
 
                 <div class="grid grid-cols-2 gap-3">
@@ -371,10 +378,15 @@
                     </div>
                 </div>
 
-                <button type="submit" class="w-full py-3.5 px-5 rounded-2xl bg-teal-600 hover:bg-teal-700 active:scale-[0.98] text-white font-bold shadow-md shadow-teal-600/20 flex items-center justify-center gap-2 transition-all">
-                    <i data-lucide="save" class="w-5 h-5"></i>
-                    Vista mælingu
-                </button>
+                <div class="flex gap-2.5">
+                    <button type="button" id="cancelEditBtn" onclick="cancelEdit()" class="hidden py-3.5 px-4 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-sm transition-all">
+                        Hætta við
+                    </button>
+                    <button type="submit" id="submitFormBtn" class="flex-1 py-3.5 px-5 rounded-2xl bg-teal-600 hover:bg-teal-700 active:scale-[0.98] text-white font-bold shadow-md shadow-teal-600/20 flex items-center justify-center gap-2 transition-all">
+                        <i data-lucide="save" class="w-5 h-5"></i>
+                        <span id="submitFormBtnText">Vista mælingu</span>
+                    </button>
+                </div>
             </form>
         </section>
 
@@ -668,7 +680,16 @@
         }
 
         function sortMeasurements() {
-            measurements.sort((a, b) => new Date(a.date) - new Date(b.date));
+            measurements.sort((a, b) => {
+                const da = new Date(a.date + 'T' + (a.time || '00:00') + ':00');
+                const db = new Date(b.date + 'T' + (b.time || '00:00') + ':00');
+                return da - db;
+            });
+        }
+
+        function getCurrentTimeStr() {
+            const now = new Date();
+            return String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
         }
 
         // ================= ÞEMA (DARK / LIGHT) =================
@@ -820,7 +841,7 @@
             const first = measurements[0];
             const prev = measurements.length > 1 ? measurements[measurements.length - 2] : null;
 
-            document.getElementById('dashLastDate').textContent = 'Síðast: ' + formatDateIs(latest.date);
+            document.getElementById('dashLastDate').textContent = 'Síðast: ' + formatDateIs(latest.date) + (latest.time ? ' kl. ' + latest.time : '');
             document.getElementById('dashCurrentWeight').textContent = latest.weight.toFixed(1);
 
             const totalDiff = latest.weight - first.weight;
@@ -937,9 +958,58 @@
             if (!document.getElementById('inputDate').value) {
                 document.getElementById('inputDate').value = today;
             }
+            if (!document.getElementById('inputTime').value) {
+                document.getElementById('inputTime').value = getCurrentTimeStr();
+            }
             if (!document.getElementById('inputHeight').value && settings.heightCm) {
                 document.getElementById('inputHeight').value = settings.heightCm;
             }
+        }
+
+        function resetFormState() {
+            document.getElementById('editingId').value = '';
+            document.getElementById('measurementForm').reset();
+            document.getElementById('inputDate').value = new Date().toISOString().split('T')[0];
+            document.getElementById('inputTime').value = getCurrentTimeStr();
+            document.getElementById('inputHeight').value = settings.heightCm || '';
+            document.getElementById('formTitle').innerHTML = '<i data-lucide="clipboard-plus" class="w-5 h-5 text-teal-600"></i> Ný mæling';
+            document.getElementById('submitFormBtnText').textContent = 'Vista mælingu';
+            document.getElementById('cancelEditBtn').classList.add('hidden');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function cancelEdit() {
+            resetFormState();
+            switchTab('history');
+        }
+
+        function editMeasurement(id) {
+            const m = measurements.find(x => x.id === id);
+            if (!m) return;
+
+            document.getElementById('editingId').value = m.id;
+            document.getElementById('inputDate').value = m.date || '';
+            document.getElementById('inputTime').value = m.time || '';
+            document.getElementById('inputWeight').value = m.weight ?? '';
+            document.getElementById('inputHeight').value = m.height ?? settings.heightCm ?? '';
+            document.getElementById('inputBMI').value = m.bmi ?? '';
+            document.getElementById('inputSys').value = m.sys ?? '';
+            document.getElementById('inputDia').value = m.dia ?? '';
+            document.getElementById('inputHR').value = m.hr ?? '';
+            document.getElementById('inputRestingHR').value = m.restingHr ?? '';
+            document.getElementById('inputHRV').value = m.hrv ?? '';
+            setCompUnit(m.compUnit || '%', false);
+            document.getElementById('inputFat').value = m.fat ?? '';
+            document.getElementById('inputMuscle').value = m.muscle ?? '';
+            document.getElementById('inputWater').value = m.water ?? '';
+            document.getElementById('inputBone').value = m.bone ?? '';
+
+            document.getElementById('formTitle').innerHTML = '<i data-lucide="pencil" class="w-5 h-5 text-teal-600"></i> Breyta mælingu';
+            document.getElementById('submitFormBtnText').textContent = 'Vista breytingar';
+            document.getElementById('cancelEditBtn').classList.remove('hidden');
+
+            switchTab('log');
+            if (window.lucide) lucide.createIcons();
         }
 
         function autoCalcBMI() {
@@ -960,7 +1030,9 @@
                 return v === '' ? null : parseFloat(v);
             };
 
+            const editingId = document.getElementById('editingId').value;
             const date = document.getElementById('inputDate').value;
+            const time = document.getElementById('inputTime').value || getCurrentTimeStr();
             const weight = getNum('inputWeight');
             const height = getNum('inputHeight') || settings.heightCm;
 
@@ -974,9 +1046,10 @@
                 saveSettings();
             }
 
-            measurements.push({
-                id: 'm-' + Date.now(),
+            const entryData = {
+                id: editingId || ('m-' + Date.now()),
                 date,
+                time,
                 weight,
                 height,
                 bmi: getNum('inputBMI'),
@@ -990,15 +1063,19 @@
                 muscle: getNum('inputMuscle'),
                 water: getNum('inputWater'),
                 bone: getNum('inputBone')
-            });
+            };
+
+            if (editingId) {
+                const idx = measurements.findIndex(x => x.id === editingId);
+                if (idx !== -1) measurements[idx] = entryData;
+                showToast('Mæling uppfærð!');
+            } else {
+                measurements.push(entryData);
+                showToast('Mæling vistuð!');
+            }
             saveData();
-
-            e.target.reset();
-            document.getElementById('inputDate').value = new Date().toISOString().split('T')[0];
-            document.getElementById('inputHeight').value = settings.heightCm || '';
-
-            showToast('Mæling vistuð!');
-            switchTab('dashboard');
+            resetFormState();
+            switchTab(editingId ? 'history' : 'dashboard');
         });
 
         // ================= 3. GRÖF (CHART.JS) =================
@@ -1178,9 +1255,9 @@
             list.innerHTML = reversed.map(m => `
                 <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-800 shadow-sm flex items-center justify-between gap-3">
                     <div class="min-w-0 flex-1">
-                        <div class="flex items-center gap-2">
+                        <div class="flex items-center gap-2 flex-wrap">
                             <span class="text-sm font-extrabold text-slate-900 dark:text-white">${m.weight.toFixed(1)} kg</span>
-                            <span class="text-[11px] font-semibold text-slate-400">${formatDateIs(m.date)}</span>
+                            <span class="text-[11px] font-semibold text-slate-400">${formatDateIs(m.date)}${m.time ? ' · kl. ' + m.time : ''}</span>
                         </div>
                         <div class="flex flex-wrap gap-x-3 gap-y-1 mt-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
                             ${m.sys && m.dia ? `<span>${m.sys}/${m.dia} mmHg</span>` : ''}
@@ -1194,9 +1271,14 @@
                             ${m.bone ? `<span>Bein ${m.bone}${m.compUnit || ' kg'}</span>` : ''}
                         </div>
                     </div>
-                    <button type="button" onclick="requestDelete('${m.id}')" aria-label="Eyða færslu" class="p-2.5 rounded-2xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors shrink-0">
-                        <i data-lucide="trash-2" class="w-4 h-4"></i>
-                    </button>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" onclick="editMeasurement('${m.id}')" aria-label="Breyta færslu" class="p-2.5 rounded-2xl text-slate-400 hover:text-teal-600 hover:bg-teal-50 dark:hover:bg-teal-950/40 transition-colors">
+                            <i data-lucide="pencil" class="w-4 h-4"></i>
+                        </button>
+                        <button type="button" onclick="requestDelete('${m.id}')" aria-label="Eyða færslu" class="p-2.5 rounded-2xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
                 </div>
             `).join('');
             if (window.lucide) lucide.createIcons();
@@ -1233,11 +1315,11 @@
         });
 
         document.getElementById('exportCsvBtn').addEventListener('click', () => {
-            const headers = ['Dagsetning', 'Thyngd_kg', 'Haed_cm', 'BMI', 'Efri_BP', 'Nedri_BP', 'Hvildarpuls', 'Fita_pct', 'Vodvar_kg', 'Vatn_pct', 'Bein_kg'];
+            const headers = ['Dagsetning', 'Timi', 'Thyngd_kg', 'Haed_cm', 'BMI', 'Efri_BP', 'Nedri_BP', 'BP_Puls', 'Hvildarpuls', 'HRV_ms', 'Eining', 'Fita', 'Vodvar', 'Vatn', 'Bein'];
             const rows = measurements.map(m => [
-                m.date, m.weight ?? '', m.height ?? '', m.bmi ?? '',
-                m.sys ?? '', m.dia ?? '', m.hr ?? '', m.fat ?? '',
-                m.muscle ?? '', m.water ?? '', m.bone ?? ''
+                m.date, m.time ?? '', m.weight ?? '', m.height ?? '', m.bmi ?? '',
+                m.sys ?? '', m.dia ?? '', m.hr ?? '', m.restingHr ?? '', m.hrv ?? '',
+                m.compUnit ?? '%', m.fat ?? '', m.muscle ?? '', m.water ?? '', m.bone ?? ''
             ].join(','));
             const csv = [headers.join(','), ...rows].join('\n');
             const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
