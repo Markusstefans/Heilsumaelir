@@ -233,7 +233,13 @@
 
             <!-- Líkamsamsetning -->
             <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-800 shadow-sm">
-                <h3 class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">Líkamsamsetning</h3>
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Líkamsamsetning</h3>
+                    <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700">
+                        <button type="button" id="dashCompPctBtn" onclick="setViewCompUnit('%')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-teal-600 text-white transition-colors">%</button>
+                        <button type="button" id="dashCompKgBtn" onclick="setViewCompUnit('kg')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 transition-colors">kg</button>
+                    </div>
+                </div>
                 <div class="grid grid-cols-3 gap-2 text-center divide-x divide-slate-100 dark:divide-slate-800">
                     <div>
                         <div class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 mb-1.5">
@@ -408,9 +414,15 @@
             </div>
 
             <div class="bg-white dark:bg-slate-900 rounded-3xl p-4 border border-slate-200/70 dark:border-slate-800 shadow-sm">
-                <div class="mb-3">
-                    <h2 id="chartTitle" class="text-base font-extrabold text-slate-900 dark:text-white">Þyngdarþróun og markmið</h2>
-                    <p id="chartDesc" class="text-xs text-slate-500 dark:text-slate-400">Raunþyngd, trendlína og markmiðsþyngd</p>
+                <div class="flex items-start justify-between gap-2 mb-3">
+                    <div>
+                        <h2 id="chartTitle" class="text-base font-extrabold text-slate-900 dark:text-white">Þyngdarþróun og markmið</h2>
+                        <p id="chartDesc" class="text-xs text-slate-500 dark:text-slate-400">Raunþyngd, trendlína og markmiðsþyngd</p>
+                    </div>
+                    <div id="chartCompToggle" class="hidden inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700 shrink-0">
+                        <button type="button" id="chartCompPctBtn" onclick="setViewCompUnit('%')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-teal-600 text-white transition-colors">%</button>
+                        <button type="button" id="chartCompKgBtn" onclick="setViewCompUnit('kg')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 transition-colors">kg</button>
+                    </div>
                 </div>
                 <div class="relative w-full h-72">
                     <canvas id="mainChart"></canvas>
@@ -574,8 +586,52 @@
         let settings = {
             targetWeight: 78.0,
             heightCm: 180,
-            compUnit: '%'
+            compUnit: '%',
+            viewCompUnit: '%'
         };
+
+        function convertCompValue(val, fromUnit, toUnit, weight) {
+            if (val === null || val === undefined || isNaN(val)) return null;
+            if (!fromUnit || fromUnit === toUnit) return val;
+            if (!weight || weight <= 0) return val;
+            if (fromUnit === '%' && toUnit === 'kg') {
+                return (val / 100) * weight;
+            }
+            if (fromUnit === 'kg' && toUnit === '%') {
+                return (val / weight) * 100;
+            }
+            return val;
+        }
+
+        function setViewCompUnit(unit) {
+            settings.viewCompUnit = unit;
+            saveSettings();
+            updateViewCompUnitButtons();
+            renderDashboard();
+            if (activeTab === 'charts' && activeChartType === 'composition') renderChart();
+        }
+
+        function updateViewCompUnitButtons() {
+            const unit = settings.viewCompUnit || '%';
+            const pairs = [
+                ['dashCompPctBtn', 'dashCompKgBtn'],
+                ['chartCompPctBtn', 'chartCompKgBtn']
+            ];
+            pairs.forEach(([pctId, kgId]) => {
+                const pctBtn = document.getElementById(pctId);
+                const kgBtn = document.getElementById(kgId);
+                if (pctBtn && kgBtn) {
+                    if (unit === '%') {
+                        pctBtn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-teal-600 text-white transition-colors';
+                        kgBtn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 transition-colors';
+                    } else {
+                        pctBtn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 transition-colors';
+                        kgBtn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-teal-600 text-white transition-colors';
+                    }
+                }
+            });
+        }
+
 
         function setCompUnit(unit, convertInputs = false) {
             const prevUnit = settings.compUnit || '%';
@@ -930,26 +986,32 @@
                 document.getElementById('dashBMIStatus').textContent = 'Vantar hæð';
             }
 
-            const uFat = latest.compUnit || '%';
-            const uMuscle = latest.compUnit || 'kg';
-            const uWater = latest.compUnit || '%';
-            const uBone = latest.compUnit || 'kg';
-            document.getElementById('dashFatUnit').textContent = uFat;
-            document.getElementById('dashMuscleUnit').textContent = uMuscle;
-            document.getElementById('dashWaterUnit').textContent = uWater;
-            document.getElementById('dashBoneUnit').textContent = uBone;
+            const viewUnit = settings.viewCompUnit || '%';
+            const srcLatest = latest.compUnit || '%';
+            const srcFirst = first.compUnit || '%';
 
-            document.getElementById('dashFat').textContent = latest.fat ? latest.fat.toFixed(1) : '--';
-            if (latest.fat && first.fat && latest !== first) {
-                const fDiff = latest.fat - first.fat;
-                document.getElementById('dashFatDelta').textContent = `${fDiff > 0 ? '+' : ''}${fDiff.toFixed(1)}${uFat} frá upphafi`;
+            document.getElementById('dashFatUnit').textContent = viewUnit;
+            document.getElementById('dashMuscleUnit').textContent = viewUnit;
+            document.getElementById('dashWaterUnit').textContent = viewUnit;
+            document.getElementById('dashBoneUnit').textContent = viewUnit;
+
+            const fatVal = convertCompValue(latest.fat, srcLatest, viewUnit, latest.weight);
+            const firstFatVal = convertCompValue(first.fat, srcFirst, viewUnit, first.weight);
+            document.getElementById('dashFat').textContent = fatVal !== null ? fatVal.toFixed(1) : '--';
+            if (fatVal !== null && firstFatVal !== null && latest !== first) {
+                const fDiff = fatVal - firstFatVal;
+                document.getElementById('dashFatDelta').textContent = `${fDiff > 0 ? '+' : ''}${fDiff.toFixed(1)}${viewUnit === 'kg' ? ' kg' : '%'} frá upphafi`;
             } else {
-                document.getElementById('dashFatDelta').textContent = latest.fat ? 'Skráð gildi' : 'Ekki skráð';
+                document.getElementById('dashFatDelta').textContent = fatVal !== null ? 'Skráð gildi' : 'Ekki skráð';
             }
 
-            document.getElementById('dashMuscle').textContent = latest.muscle ? latest.muscle.toFixed(1) : '--';
-            document.getElementById('dashWater').textContent = latest.water ? latest.water.toFixed(1) : '--';
-            document.getElementById('dashBone').textContent = latest.bone ? latest.bone.toFixed(1) : '--';
+            const muscleVal = convertCompValue(latest.muscle, srcLatest, viewUnit, latest.weight);
+            const waterVal = convertCompValue(latest.water, srcLatest, viewUnit, latest.weight);
+            const boneVal = convertCompValue(latest.bone, srcLatest, viewUnit, latest.weight);
+
+            document.getElementById('dashMuscle').textContent = muscleVal !== null ? muscleVal.toFixed(1) : '--';
+            document.getElementById('dashWater').textContent = waterVal !== null ? waterVal.toFixed(1) : '--';
+            document.getElementById('dashBone').textContent = boneVal !== null ? boneVal.toFixed(1) : '--';
         }
 
         // ================= 2. SKRÁNINGARFORM =================
@@ -1112,6 +1174,12 @@
                 return;
             }
 
+            const chartCompToggle = document.getElementById('chartCompToggle');
+            if (chartCompToggle) {
+                if (activeChartType === 'composition') chartCompToggle.classList.remove('hidden');
+                else chartCompToggle.classList.add('hidden');
+            }
+
             const labels = measurements.map(m => formatShortDateIs(m.date));
             let datasets = [];
 
@@ -1168,19 +1236,24 @@
                     <div class="p-2 rounded-2xl bg-slate-50 dark:bg-slate-800/60"><p class="text-[10px] text-slate-400 font-semibold">Hæst</p><p class="text-sm font-extrabold">${maxW.toFixed(1)} kg</p></div>
                 `;
             } else if (activeChartType === 'composition') {
+                const viewUnit = settings.viewCompUnit || '%';
+                const unitSuffix = viewUnit === 'kg' ? ' kg' : '%';
                 titleEl.textContent = 'Líkamsamsetning';
-                descEl.textContent = 'Fita (%), Vatn (%), Vöðvar (kg) og Bein (kg)';
+                descEl.textContent = `Fita, Vatn, Vöðvar og Bein (${viewUnit})`;
                 datasets = [
-                    { label: 'Fita (%)', data: measurements.map(m => m.fat), borderColor: '#f97316', backgroundColor: '#f97316', tension: 0.3, borderWidth: 2.5, spanGaps: true },
-                    { label: 'Vatn (%)', data: measurements.map(m => m.water), borderColor: '#0284c7', backgroundColor: '#0284c7', tension: 0.3, borderWidth: 2.5, spanGaps: true },
-                    { label: 'Vöðvar (kg)', data: measurements.map(m => m.muscle), borderColor: '#0d9488', backgroundColor: '#0d9488', tension: 0.3, borderWidth: 2.5, spanGaps: true },
-                    { label: 'Bein (kg)', data: measurements.map(m => m.bone), borderColor: '#64748b', backgroundColor: '#64748b', tension: 0.3, borderWidth: 2, spanGaps: true }
+                    { label: `Fita (${viewUnit})`, data: measurements.map(m => { const v = convertCompValue(m.fat, m.compUnit || '%', viewUnit, m.weight); return v !== null ? parseFloat(v.toFixed(1)) : null; }), borderColor: '#f97316', backgroundColor: '#f97316', tension: 0.3, borderWidth: 2.5, spanGaps: true },
+                    { label: `Vatn (${viewUnit})`, data: measurements.map(m => { const v = convertCompValue(m.water, m.compUnit || '%', viewUnit, m.weight); return v !== null ? parseFloat(v.toFixed(1)) : null; }), borderColor: '#0284c7', backgroundColor: '#0284c7', tension: 0.3, borderWidth: 2.5, spanGaps: true },
+                    { label: `Vöðvar (${viewUnit})`, data: measurements.map(m => { const v = convertCompValue(m.muscle, m.compUnit || '%', viewUnit, m.weight); return v !== null ? parseFloat(v.toFixed(1)) : null; }), borderColor: '#0d9488', backgroundColor: '#0d9488', tension: 0.3, borderWidth: 2.5, spanGaps: true },
+                    { label: `Bein (${viewUnit})`, data: measurements.map(m => { const v = convertCompValue(m.bone, m.compUnit || '%', viewUnit, m.weight); return v !== null ? parseFloat(v.toFixed(1)) : null; }), borderColor: '#64748b', backgroundColor: '#64748b', tension: 0.3, borderWidth: 2, spanGaps: true }
                 ];
                 const last = measurements[measurements.length - 1];
+                const lFat = convertCompValue(last.fat, last.compUnit || '%', viewUnit, last.weight);
+                const lWater = convertCompValue(last.water, last.compUnit || '%', viewUnit, last.weight);
+                const lMuscle = convertCompValue(last.muscle, last.compUnit || '%', viewUnit, last.weight);
                 statsEl.innerHTML = `
-                    <div class="p-2 rounded-2xl bg-orange-50/70 dark:bg-orange-950/30"><p class="text-[10px] text-orange-600 font-semibold">Fita</p><p class="text-sm font-extrabold">${last.fat ?? '--'}%</p></div>
-                    <div class="p-2 rounded-2xl bg-sky-50/70 dark:bg-sky-950/30"><p class="text-[10px] text-sky-600 font-semibold">Vatn</p><p class="text-sm font-extrabold">${last.water ?? '--'}%</p></div>
-                    <div class="p-2 rounded-2xl bg-teal-50/70 dark:bg-teal-950/30"><p class="text-[10px] text-teal-600 font-semibold">Vöðvar</p><p class="text-sm font-extrabold">${last.muscle ?? '--'} kg</p></div>
+                    <div class="p-2 rounded-2xl bg-orange-50/70 dark:bg-orange-950/30"><p class="text-[10px] text-orange-600 font-semibold">Fita</p><p class="text-sm font-extrabold">${lFat !== null ? lFat.toFixed(1) + unitSuffix : '--'}</p></div>
+                    <div class="p-2 rounded-2xl bg-sky-50/70 dark:bg-sky-950/30"><p class="text-[10px] text-sky-600 font-semibold">Vatn</p><p class="text-sm font-extrabold">${lWater !== null ? lWater.toFixed(1) + unitSuffix : '--'}</p></div>
+                    <div class="p-2 rounded-2xl bg-teal-50/70 dark:bg-teal-950/30"><p class="text-[10px] text-teal-600 font-semibold">Vöðvar</p><p class="text-sm font-extrabold">${lMuscle !== null ? lMuscle.toFixed(1) + unitSuffix : '--'}</p></div>
                 `;
             } else if (activeChartType === 'heart') {
                 titleEl.textContent = 'Hjarta og æðar';
@@ -1572,6 +1645,7 @@
             initTheme();
             loadData();
             setCompUnit(settings.compUnit || '%', false);
+            updateViewCompUnitButtons();
             if (window.lucide) lucide.createIcons();
             switchTab('dashboard');
             checkAutoSummaries();
